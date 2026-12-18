@@ -1,0 +1,60 @@
+<!doctype html><html lang="mn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Snowshift • Улаанбаатар / Shelter map</title>
+<link rel="stylesheet" href="leaflet.css">
+<style>
+*{box-sizing:border-box}body{font:16px/1.45 system-ui;color:#103447;background:#eff4f6;margin:auto;padding:2vw;max-width:1340px}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+header{background:#0b3045;color:white;border-radius:18px;padding:16px 22px}header b{letter-spacing:3px;color:#99f6df}header a{color:white}a{color:#005d70;text-underline-offset:3px}button{cursor:pointer;font:inherit;color:#103447;background:white;border:1px solid #aac3ce;border-radius:10px;padding:8px 13px;font-weight:650}button:hover,button:focus-visible{outline:3px solid #22ac9c}
+h1{font-size:clamp(24px,3vw,40px);line-height:1.1;margin:20px 0 8px;letter-spacing:-1px}h2{font-size:19px;margin:0 0 8px}p{margin:6px 0}small{font-size:14px}article,aside,footer{background:white;border-radius:16px;padding:16px;margin:12px 0}aside{background:#fff2d5;border-left:5px solid #c47610}main{display:grid;grid-template-columns:1.85fr 1fr;gap:16px;margin-top:15px}#map{height:100%;min-height:440px;border-radius:18px;background:#d2e3eb}#list{display:grid;gap:10px}article{margin:0;border:2px solid transparent}article.active{border-color:#117d77}article button{padding:3px 8px}article strong{color:#824705}article p{font-size:14px}footer{font-size:15px}nav{justify-content:flex-start}#labels{display:flex;gap:8px;flex-wrap:wrap}#labels span{background:#e0ebee;border-radius:9px;padding:6px 11px;font-size:14px}.pin{background:#10374e;color:white;border-radius:10px;padding:5px 7px;box-shadow:0 3px 9px #14334640;border:2px solid white;text-align:center;font:700 14px/1.25 system-ui}.pin span{display:block;color:#ffe099;font-size:12px}.pin:after{content:'';position:absolute;left:calc(50% - 7px);bottom:-10px;border:7px solid transparent;border-top:10px solid #10374e;border-bottom:none}.leaflet-popup-content{font-size:14px}.leaflet-control-zoom a{color:#103447}#missing{padding:12px;background:white;margin-top:8px}#missing[hidden]{display:none}
+@media(max-width:840px){main{grid-template-columns:1fr}#map{height:48vh;min-height:320px}body{padding:12px}header{padding:12px}header b{font-size:14px}}
+</style>
+<header><b>❄ SNOWSHIFT</b><nav><a id="drill" href="../"></a><button id="language"></button></nav></header>
+<h1 id="title"></h1><div id="labels"></div><aside id="warning"></aside>
+<div class="row"><b id="area"></b><button id="reset"></button></div>
+<main><div id="map" role="region" aria-label="Сүхбаатар • Sükhbaatar"></div><div id="list"></div></main>
+<div id="missing" hidden></div><footer id="help"></footer><footer id="sources"></footer>
+<script src="leaflet.js"></script>
+<script>
+const sites=[
+ {id:6,lat:47.91034,lon:106.89816,osm:1333389849},
+ {id:3,lat:47.91114,lon:106.90356,osm:220234642},
+ {id:31,lat:47.90982,lon:106.90839,osm:1302681611}
+];
+const by=id=>document.getElementById(id);
+let en=location.hash==='#en',pick=(mn,eng)=>en?eng:mn;
+const map=L.map('map',{scrollWheelZoom:false,zoomSnap:.25});
+const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'});
+tiles.on('tileerror',()=>by('missing').hidden=false);
+const pins=L.layerGroup().addTo(map);
+const fit=()=>{map.closePopup();map.fitBounds(sites.map(s=>[s.lat,s.lon]),{paddingTopLeft:[60,94],paddingBottomRight:[60,50],maxZoom:16});document.querySelectorAll('article').forEach(a=>a.className='')};
+function render(){
+ document.documentElement.lang=en?'en':'mn';
+ by('language').textContent=pick('English','Монгол');
+ by('title').textContent=pick('Улаанбаатар · Түр хоргодох байр','Ulaanbaatar · Evacuation sites');
+ by('drill').textContent=pick('Зохиомол дадлага →','Fictional drill →');
+ by('area').textContent=pick('Сүхбаатар дүүрэг · 3 байршил','Sükhbaatar district · 3 sites');
+ by('reset').textContent=pick('Бүгдийг харах','Show all sites');
+ by('labels').innerHTML='<span>'+pick('Эх сурвалж шалгасан өдөр · 2026.12.18','Sources checked · 18 Dec 2026')+'</span><span>'+pick('Бодит цагийн мэдээлэл байхгүй','No live occupancy feed')+'</span>';
+ by('warning').innerHTML=pick('<b>Нээлттэй эсэх, сул орон тоо тодорхойгүй.</b> Эдгээр нь гамшгийн төлөвлөгөөнд дурдсан сургуулийн спорт заал. Өвлийн дулаацуулах цэгээр ажиллаж байгаа эсэхийг баталгаажуулаагүй. Очихоос өмнө онцгой байдлын байгууллагын албан ёсны мэдэгдлийг шалгана уу.','<b>Opening status and vacancies are unknown.</b> These school gyms appear in disaster plans. Winter shelter activation is unconfirmed. Check official emergency announcements before travelling. Pins mark campuses, not entrances.');
+ by('missing').textContent=pick('Газрын зургийн хэсэг ачаалагдсангүй. Доорх байршлын холбоосыг ашиглана уу.','Some map tiles could not load. Use the campus links in the list.');
+ by('list').replaceChildren();pins.clearLayers();
+ for(const s of sites){
+ const label=s.id===3?pick('Монгол–Оросын хамтарсан 3-р сургууль','Mongolian–Russian Joint School 3'):pick(s.id+'-р сургууль','School '+s.id);
+ const state=pick('Сул зай · Тодорхойгүй','Spaces · Unknown');
+ const cap=pick('Төлөвлөгөөний багтаамж · 133 хүн','Planning capacity · 133 people');
+ const card=document.createElement('article');
+ card.innerHTML='<div class="row"><b>'+label+'</b><button>'+pick('Харах','Locate')+'</button></div><p>'+pick('Спорт заал','Gymnasium')+' · <strong>'+state+'</strong></p><p>'+cap+'</p><small><a href="https://www.openstreetmap.org/way/'+s.osm+'">'+s.lat+', '+s.lon+' ↗</a></small>';
+ by('list').append(card);
+ const marker=L.marker([s.lat,s.lon],{title:label+' · '+state,icon:L.divIcon({className:'pin',html:'№ '+s.id+'<span>'+pick('Сул зай ?','Spaces ?')+'</span>',iconSize:[80,48],iconAnchor:[40,58],popupAnchor:[0,-58]})}).addTo(pins);
+ marker.bindPopup('<b>'+label+'</b><br>'+state+'<br>'+cap+'<br>'+pick('Нээгдсэн эсэх баталгаагүй','Activation unconfirmed'));
+ marker.on('popupopen',()=>document.querySelectorAll('article').forEach(a=>a.classList.toggle('active',a===card)));
+ marker.on('popupclose',()=>card.classList.remove('active'));
+ card.querySelector('button').onclick=()=>{map.setView(marker.getLatLng(),17,{animate:false});marker.openPopup();if(innerWidth<=840)by('map').scrollIntoView({block:'center'})}
+ }
+ by('help').innerHTML='<h2>'+pick('Түр хоноглох байрны үйлчилгээ','Need overnight shelter?')+'</h2>'+pick('Нийслэлийн Нийгмийн хамгааллын тусгай төвөөс үйлчилгээний нөхцөл, сул зайг лавлана уу.','For homelessness services, ask the municipal Social Protection Special Center about eligibility, availability and where to go. This is an office contact.')+' <a href="tel:+97670281392">+976 7028 1392</a> · <a href="https://nhtt.ub.gov.mn/?page_id=1375">'+pick('Албан эх сурвалж','Official service page')+'</a>';
+ by('sources').innerHTML='<h2>'+pick('Эх сурвалж ба хязгаарлалт','Sources and limits')+'</h2><p>'+pick('133 нь төлөвлөгөөн дэх хүний тоо. Сул орны тоо биш. Сургуулийн байршлыг тэмдэглэсэн. Орц болон хүртээмжийг шалгаагүй. Зөвхөн эдгээр гурван байршлыг харуулна.','133 is the historical planning figure per gym. It says nothing about empty places today. Accessibility is unverified. Coverage is limited to these three sites. Fictional drill data never changes this map.')+'</p><a href="https://back.sbd.gov.mn/storage/uploads/process/202304/file_1682068111480100_166376386542621.pdf#page=56">'+pick('Сүхбаатар дүүрэг · 56-р хуудас','District site list · p. 56')+'</a> · <a href="https://openjicareport.jica.go.jp/pdf/12385092.pdf#page=35">JICA / EMDC · Fig. 2.2.1</a> · <a href="https://openjicareport.jica.go.jp/pdf/12385100.pdf#page=39">Монгол тайлан</a>';
+ fit()
+}
+by('language').onclick=()=>{en=!en;history.replaceState(null,'',en?'#en':'#mn');render()};
+by('reset').onclick=fit;render();tiles.addTo(map);
+</script></html>
