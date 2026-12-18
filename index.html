@@ -1,0 +1,56 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Snowshift • Warming center planner</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1180px;padding:3vw;background:#eff3f5;color:#123044;font:17px/1.45 system-ui}header,section,article{padding:22px;border-radius:20px}header{background:#0b3045;color:white;position:relative;overflow:hidden}header:after{content:"❄";font-size:240px;position:absolute;right:2%;top:-90px;color:#ffffff12;pointer-events:none}small,b,label{font-weight:650}header small{letter-spacing:3px;color:#83e2d0}h1{font-size:clamp(30px,4vw,52px);margin:6px 0;letter-spacing:-1.5px}h2{font-size:21px;margin:0 0 12px}main,.cols{display:grid;grid-template-columns:1fr 1.55fr;gap:16px;margin:16px 0}section{background:white;min-width:0}article{background:#def5ee;border-left:5px solid #13836f;margin:12px 0;padding:16px}article.warn{background:#fff0d5;border-color:#e29324}button,input,select{font:inherit;border:1px solid #abc0cb;padding:8px;border-radius:9px;background:white;color:inherit}button{cursor:pointer;font-weight:bold;color:#124360}button:hover{background:#d8f1fa}button.primary{background:#0d5266;color:white}input[type=number]{width:72px}input[type=checkbox]{width:19px;height:19px;vertical-align:middle;accent-color:#087767}.line,nav{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:10px 0}.line{justify-content:space-between;border-bottom:1px solid #e1e8ef;padding-bottom:10px}.line label{font-size:15px}.metric{font-size:31px;font-weight:800;letter-spacing:-1px}p{margin:6px 0}hr{border:0;border-top:1px solid #ccc;margin:20px 0}pre{white-space:pre-wrap;font:16px/1.5 monospace}#report{background:white;padding:20px;border-radius:14px}footer{font-size:15px} @media(max-width:800px){main{grid-template-columns:1fr}section{padding:14px}}@media print{main,nav,header,footer{display:none}#report{display:block!important}}
+</style>
+<header><small>❄　 SNOWSHIFT　 /　 OFFLINE DRILL</small><h1>Keep households together.</h1>Plan a winter warming center shift with anonymous groups. Fictional sites only.</header>
+<nav><button id=demo>Load example</button><button id=clear>Clear groups</button><button id=handoff class=primary>Review handoff ↓</button><button onclick="window.print()">Print</button></nav>
+<main><section><h2>01　Available spaces</h2>Enter open seats. Set a closed site to zero.
+<div id=sites></div><hr><h2>02　Arriving groups</h2>
+<form id=add class=line><label>People <input id=size type=number min=1 max=30 value=2 required></label><label><input id=access type=checkbox> Step-free</label><button class=primary>Add</button></form>
+<div id=groups></div><small id=note>Up to 12 groups per drill.</small></section>
+<section><h2>03　Proposed placements</h2><div id=plan aria-live=polite></div>
+<details><summary>How are placements chosen?</summary><p>Try every compatible whole-group placement or wait. Reuse results for identical remaining capacities. Maximize people placed, then groups placed, then preserve step-free seats. Exact ties follow input and site order. This can disadvantage larger groups. No urgency, transport or distance data is considered.</p></details>
+</section></main><div id=report hidden tabindex=-1></div>
+<footer>Training only. Verify capacity and access with staff before acting. Changes recalculate every assignment. No dispatch or live availability. Reload resets the drill.</footer>
+<script>
+const el=id=>document.getElementById(id),names=['Birch Hall','Pine Gym','Lake Library'];
+let rows=[],seq=0;
+el('sites').innerHTML=names.map((n,i)=>'<div class=line><label for=s'+i+'>'+n+'</label><input type=number required min=0 max=30 id=s'+i+'><label><input type=checkbox id=a'+i+'> Step-free</label></div>').join('');
+function solve(caps,ok){
+ const memo=new Map();
+ function visit(i,c){
+ if(i===rows.length)return {score:0,path:[]};
+ const key=[i,...c].join();if(memo.has(key))return memo.get(key);
+ let best;const {n,a}=rows[i];
+ for(let j of [0,1,2,-1]){
+ if(j>=0&&(c[j]<n||a&&!ok[j]))continue;
+ let left=c.slice();if(j>=0)left[j]-=n;
+ let r=visit(i+1,left),score=r.score+(j<0?0:n*2000+100-(ok[j]?n:0));
+ if(!best||score>best.score)best={score,path:[j,...r.path]};
+ }memo.set(key,best);return best}
+ return visit(0,caps).path
+}
+function draw(){
+ el('groups').innerHTML=rows.map(({id,n,a})=>'<div class=line><b>G'+id+' · '+n+'</b>'+(a?'Step-free':'Any site')+'<button aria-label="Remove group '+id+'" onclick="removeGroup('+id+')">Remove</button></div>').join('');
+ const caps=names.map((_,i)=>el('s'+i)),ok=names.map((_,i)=>el('a'+i).checked),plan=el('plan'),report=el('report');
+ report.hidden=true;report.textContent='';el('handoff').disabled=caps.some(x=>!x.validity.valid);
+ if(el('handoff').disabled){plan.textContent='Use whole numbers from 0 to 30 for each site.';return}
+ let c=caps.map(x=>+x.value),path=solve(c,ok),sum=rs=>rs.reduce((v,r)=>v+r.n,0),total=sum(rows),bucket=j=>rows.filter((_,i)=>path[i]===j),wait=sum(bucket(-1));
+ let summary=(total-wait)+' of '+total+' placed · '+wait+' waiting';
+ plan.innerHTML='<div class=metric>'+summary+'</div>';
+ let lines=['SNOWSHIFT / FICTIONAL DRILL / VERIFY WITH STAFF',summary];
+ for(let j of [-1,0,1,2]){
+ let list=bucket(j);if(j<0&&!list.length)continue;
+ let title=j<0?'Needs staff review':names[j]+' · '+(c[j]?c[j]-sum(list)+' of '+c[j]+' seats left':'Closed')+(ok[j]?' · Step-free':' · Stairs');
+ let detail=list.map(r=>'G'+r.id+' ('+r.n+(r.a?', step-free':'')+')').join('  /  ')||'No groups';
+ if(j<0)detail+=' — '+list.map(r=>'G'+r.id+': '+(c.some((v,k)=>v>=r.n&&(!r.a||ok[k]))?'competing for space':'no compatible site large enough')).join('. ');
+ plan.innerHTML+='<article class="'+(j<0?'warn':'')+'"><b>'+title+'</b><p>'+detail+'</p></article>';lines.push(title,detail,'')
+ }
+ report.innerHTML='<pre></pre>';report.firstChild.textContent=lines.join('\n')
+}
+function removeGroup(id){rows=rows.filter(x=>x.id!==id);draw()}
+function example(){seq=0;rows=[4,3,2,1].map(n=>({id:++seq,n,a:n===3}));[4,5,1].forEach((n,i)=>{el('s'+i).value=n;el('a'+i).checked=i===1});draw()}
+el('demo').onclick=example;el('sites').oninput=draw;el('clear').onclick=()=>{rows=[];seq=0;draw()};
+el('add').onsubmit=e=>{e.preventDefault();if(rows.length>=12)return alert('Remove a group first. This drill supports 12 groups.');rows.push({id:++seq,n:+el('size').value,a:el('access').checked});draw()};
+el('handoff').onclick=()=>{el('report').hidden=false;el('report').focus();el('report').scrollIntoView()};example()
+</script></html>
